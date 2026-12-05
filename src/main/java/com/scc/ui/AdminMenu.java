@@ -3,337 +3,756 @@ package com.scc.ui;
 
 import com.scc.dao.UserDao;
 import com.scc.dao.CateringDao;
-import com.scc.model.Role;
 import com.scc.model.User;
+import com.scc.model.Role;
 
 import java.util.List;
 import java.util.Scanner;
 
-public class AdminMenu extends RoleMenu {
+public class AdminMenu {
+
+    private final Scanner scanner;
+    private final UserDao userDao;
+    private final CateringDao cateringDao;
+    private final User admin;
+
+    // =========================================
+    // CONSTRUCTOR
+    // =========================================
 
     public AdminMenu(
             Scanner scanner,
             UserDao userDao,
             CateringDao cateringDao,
-            User user) {
+            User admin) {
 
-        super(scanner, userDao, cateringDao, user);
+        this.scanner = scanner;
+        this.userDao = userDao;
+        this.cateringDao = cateringDao;
+        this.admin = admin;
     }
 
-    @Override
-    protected String title() {
-        return "ADMIN DASHBOARD";
-    }
+    // =========================================
+    // MAIN ADMIN MENU
+    // =========================================
 
-    @Override
-    protected void showOptions() {
+    public void showMenu() {
 
-        System.out.println("3. View All Accounts");
-        System.out.println("4. View Staff Accounts");
-        System.out.println("5. View Customer Accounts");
-        System.out.println("6. View Pending Accounts");
-        System.out.println("7. Add Account");
-        System.out.println("8. Update Account");
-        System.out.println("9. Approve Account");
-        System.out.println("10. Remove Account");
-    }
+        boolean running = true;
 
-    @Override
-    protected boolean handleOption(String choice) {
+        while (running) {
 
-        switch (choice) {
+            System.out.println("\n==================================");
+            System.out.println("          ADMIN DASHBOARD");
+            System.out.println("==================================");
+            System.out.println("Welcome, " + admin.username());
+            System.out.println("----------------------------------");
+            System.out.println("1. Manage Users");
+            System.out.println("2. Manage Food Menu");
+            System.out.println("3. Manage Catering Packages");
+            System.out.println("4. Manage Orders");
+            System.out.println("5. Manage Reservations");
+            System.out.println("6. View Payments");
+            System.out.println("7. Manage Inventory");
+            System.out.println("8. Sales Reports");
+            System.out.println("9. My Profile");
+            System.out.println("10. Logout");
+            System.out.println("==================================");
 
-            case "3" -> viewAllAccounts();
-            case "4" -> viewAccountsByRole(Role.STAFF);
-            case "5" -> viewAccountsByRole(Role.CUSTOMER);
-            case "6" -> viewPendingAccounts();
-            case "7" -> addAccount();
-            case "8" -> updateAccount();
-            case "9" -> approveAccount();
-            case "10" -> removeAccount();
+            int choice = readInt("Enter choice: ");
 
-            default -> {
-                return false;
+            switch (choice) {
+
+                case 1 -> manageUsers();
+
+                case 2 -> manageFoods();
+
+                case 3 -> managePackages();
+
+                case 4 -> manageOrders();
+
+                case 5 -> manageReservations();
+
+                case 6 -> cateringDao.viewPayments();
+
+                case 7 -> manageInventory();
+
+                case 8 -> cateringDao.salesReport();
+
+                case 9 -> viewProfile();
+
+                case 10 -> {
+                    System.out.println("Admin logging out...");
+                    running = false;
+                }
+
+                default -> System.out.println("Invalid choice.");
             }
         }
-
-        return true;
     }
 
-    // ================= VIEW ACCOUNTS =================
-
-    private void viewAllAccounts() {
-
-        System.out.println("\n========== ALL SYSTEM ACCOUNTS ==========");
-
-        displayAccounts(userDao.getAllUsers());
+    // Allows compatibility if another class calls run().
+    public void run() {
+        showMenu();
     }
 
-    private void viewAccountsByRole(Role role) {
+    // =========================================
+    // USER MANAGEMENT
+    // =========================================
 
-        System.out.println("\n========== " + role + " ACCOUNTS ==========");
+    private void manageUsers() {
 
-        displayAccounts(userDao.getUsersByRole(role));
+        boolean running = true;
+
+        while (running) {
+
+            System.out.println("\n========== USER MANAGEMENT ==========");
+            System.out.println("1. Add User");
+            System.out.println("2. View All Users");
+            System.out.println("3. Update User Role/Status");
+            System.out.println("4. Delete User");
+            System.out.println("5. View Pending Accounts");
+            System.out.println("6. Approve Account");
+            System.out.println("7. Back");
+
+            int choice = readInt("Enter choice: ");
+
+            switch (choice) {
+
+                case 1 -> addUser();
+
+                case 2 -> viewUsers();
+
+                case 3 -> updateUser();
+
+                case 4 -> deleteUser();
+
+                case 5 -> viewPendingUsers();
+
+                case 6 -> approveUser();
+
+                case 7 -> running = false;
+
+                default -> System.out.println("Invalid choice.");
+            }
+        }
     }
 
-    private void viewPendingAccounts() {
+    // CREATE USER
 
-        System.out.println("\n========== PENDING ACCOUNTS ==========");
+    private void addUser() {
 
-        displayAccounts(userDao.getPendingUsers());
-    }
+        System.out.println("\n========== ADD USER ==========");
 
-    private void displayAccounts(List<User> users) {
+        String username = readText("Enter username: ");
 
-        if (users.isEmpty()) {
-            System.out.println("No accounts found.");
+        if (userDao.usernameExists(username)) {
+            System.out.println("Username already exists.");
             return;
         }
 
-        String border =
-                "+------+------------------+------------+------------+";
+        String password = readText("Enter password: ");
 
-        System.out.println(border);
+        System.out.println("\nAvailable Roles:");
+        System.out.println("1. ADMIN");
+        System.out.println("2. STAFF");
+        System.out.println("3. CUSTOMER");
+
+        int roleChoice = readInt("Select role: ");
+
+        Role role;
+
+        switch (roleChoice) {
+
+            case 1 -> role = Role.ADMIN;
+
+            case 2 -> role = Role.STAFF;
+
+            case 3 -> role = Role.CUSTOMER;
+
+            default -> {
+                System.out.println("Invalid role.");
+                return;
+            }
+        }
+
+        boolean success = userDao.createUser(
+                username,
+                password,
+                role
+        );
+
+        if (success) {
+            System.out.println("User created successfully.");
+        } else {
+            System.out.println("Failed to create user.");
+        }
+    }
+
+    // READ USERS
+
+    private void viewUsers() {
+
+        System.out.println("\n========== ALL USERS ==========");
+
+        List<User> users = userDao.getAllUsers();
+
+        if (users.isEmpty()) {
+            System.out.println("No users found.");
+            return;
+        }
 
         System.out.printf(
-                "| %-4s | %-16s | %-10s | %-10s |%n",
+                "%-8s %-20s %-15s %-15s%n",
                 "ID", "USERNAME", "ROLE", "STATUS"
         );
 
-        System.out.println(border);
+        System.out.println("----------------------------------------------");
 
-        for (User u : users) {
+        for (User user : users) {
 
             System.out.printf(
-                    "| %-4d | %-16s | %-10s | %-10s |%n",
-                    u.id(),
-                    truncate(u.username(), 16),
-                    u.role(),
-                    u.status()
+                    "%-8d %-20s %-15s %-15s%n",
+                    user.id(),
+                    user.username(),
+                    user.role(),
+                    user.status()
             );
         }
-
-        System.out.println(border);
-        System.out.println("Total accounts: " + users.size());
     }
 
-    private String truncate(String value, int max) {
+    // UPDATE USER
 
-        return value.length() <= max
-                ? value
-                : value.substring(0, max - 3) + "...";
-    }
+    private void updateUser() {
 
-    // ================= ADD ACCOUNT =================
+        System.out.println("\n========== UPDATE USER ==========");
 
-    private void addAccount() {
+        viewUsers();
 
-        System.out.println("\n========== ADD ACCOUNT ==========");
+        int userId = readInt("Enter user ID: ");
 
-        String username = readText("Username: ");
-        String password = readText("Password: ");
-
-        if (username.isBlank() || password.isBlank()) {
-            System.out.println("Username and password are required.");
+        if (userId == admin.id()) {
+            System.out.println("You cannot modify your own role/status here.");
             return;
         }
 
-        System.out.println("\nSelect Role:");
-        System.out.println("1. Admin");
-        System.out.println("2. Staff");
-        System.out.println("3. Customer");
-
-        Role role = switch (readText("Choose role: ")) {
-            case "1" -> Role.ADMIN;
-            case "2" -> Role.STAFF;
-            case "3" -> Role.CUSTOMER;
-            default -> null;
-        };
-
-        if (role == null) {
-            System.out.println("Invalid role.");
+        if (userDao.getUserById(userId).isEmpty()) {
+            System.out.println("User not found.");
             return;
         }
 
-        if (userDao.createUser(username, password, role)) {
-            System.out.println("Account created successfully.");
-        } else {
-            System.out.println("Account creation failed.");
-        }
+        System.out.println("\nAvailable Roles:");
+        System.out.println("ADMIN");
+        System.out.println("STAFF");
+        System.out.println("CUSTOMER");
 
-        viewAllAccounts();
-    }
+        String role = readText("Enter new role: ").toUpperCase();
 
-    // ================= UPDATE ACCOUNT =================
+        System.out.println("\nAvailable Status:");
+        System.out.println("APPROVED");
+        System.out.println("PENDING");
 
-    private void updateAccount() {
+        String status = readText("Enter new status: ").toUpperCase();
 
-        System.out.println("\n========== UPDATE ACCOUNT ==========");
-
-        List<User> users = userDao.getAllUsers();
-
-        // Display all accounts before asking for ID.
-        displayAccounts(users);
-
-        if (users.isEmpty()) return;
-
-        int id = readInt("Enter User ID to update (0 to cancel): ");
-
-        if (id == 0) return;
-
-        User target = findUser(users, id);
-
-        if (target == null) {
-            System.out.println("Account ID not found.");
-            return;
-        }
-
-        if (target.id() == user.id()) {
-            System.out.println("You cannot modify your active admin account.");
-            return;
-        }
-
-        System.out.println("\nSelected Account:");
-        displayAccounts(List.of(target));
-
-        System.out.println("\nSelect New Role:");
-        System.out.println("1. Admin");
-        System.out.println("2. Staff");
-        System.out.println("3. Customer");
-
-        Role newRole = switch (readText("Choose role: ")) {
-            case "1" -> Role.ADMIN;
-            case "2" -> Role.STAFF;
-            case "3" -> Role.CUSTOMER;
-            default -> null;
-        };
-
-        if (newRole == null) {
-            System.out.println("Invalid role.");
-            return;
-        }
-
-        System.out.println("\nSelect New Status:");
-        System.out.println("1. APPROVED");
-        System.out.println("2. PENDING");
-
-        String status = switch (readText("Choose status: ")) {
-            case "1" -> "APPROVED";
-            case "2" -> "PENDING";
-            default -> null;
-        };
-
-        if (status == null) {
-            System.out.println("Invalid status.");
-            return;
-        }
-
-        if (userDao.updateUserRoleAndStatus(
-                id, newRole.name(), status)) {
-
-            System.out.println("Account updated successfully.");
-
-        } else {
-            System.out.println("Account update failed.");
-        }
-
-        viewAllAccounts();
-    }
-
-    // ================= APPROVE ACCOUNT =================
-
-    private void approveAccount() {
-
-        System.out.println("\n========== APPROVE ACCOUNT ==========");
-
-        List<User> pending = userDao.getPendingUsers();
-
-        displayAccounts(pending);
-
-        if (pending.isEmpty()) return;
-
-        int id = readInt("Enter User ID to approve (0 to cancel): ");
-
-        if (id == 0) return;
-
-        User target = findUser(pending, id);
-
-        if (target == null) {
-            System.out.println("Account not found in pending list.");
-            return;
-        }
-
-        if (userDao.approveUser(id)) {
-            System.out.println("Account approved successfully.");
-        } else {
-            System.out.println("Approval failed.");
-        }
-
-        viewAllAccounts();
-    }
-
-    // ================= REMOVE ACCOUNT =================
-
-    private void removeAccount() {
-
-        System.out.println("\n========== REMOVE ACCOUNT ==========");
-
-        List<User> users = userDao.getAllUsers();
-
-        // Always show accounts first.
-        displayAccounts(users);
-
-        if (users.isEmpty()) return;
-
-        int id = readInt("Enter User ID to remove (0 to cancel): ");
-
-        if (id == 0) return;
-
-        User target = findUser(users, id);
-
-        if (target == null) {
-            System.out.println("Account not found.");
-            return;
-        }
-
-        if (target.id() == user.id()) {
-            System.out.println("You cannot remove your active admin account.");
-            return;
-        }
-
-        System.out.println("\nAccount selected:");
-        displayAccounts(List.of(target));
-
-        String confirm = readText(
-                "Confirm deletion? (YES/NO): "
+        boolean success = userDao.updateUserRoleAndStatus(
+                userId,
+                role,
+                status
         );
 
-        if (confirm.equalsIgnoreCase("YES")) {
-
-            if (userDao.deleteUser(id)) {
-                System.out.println("Account deleted successfully.");
-            } else {
-                System.out.println("Account deletion failed.");
-            }
-
+        if (success) {
+            System.out.println("User updated successfully.");
         } else {
-            System.out.println("Deletion cancelled.");
+            System.out.println("Failed to update user.");
         }
-
-        viewAllAccounts();
     }
 
-    // ================= FIND ACCOUNT =================
+    // DELETE USER
 
-    private User findUser(List<User> users, int id) {
+    private void deleteUser() {
 
-        for (User u : users) {
+        System.out.println("\n========== DELETE USER ==========");
 
-            if (u.id() == id) {
-                return u;
-            }
+        viewUsers();
+
+        int userId = readInt("Enter user ID to delete: ");
+
+        if (userId == admin.id()) {
+            System.out.println("You cannot delete your own account.");
+            return;
         }
 
-        return null;
+        if (userDao.getUserById(userId).isEmpty()) {
+            System.out.println("User not found.");
+            return;
+        }
+
+        String confirm = readText(
+                "Confirm deletion? (Y/N): "
+        );
+
+        if (!confirm.equalsIgnoreCase("Y")) {
+            System.out.println("Deletion cancelled.");
+            return;
+        }
+
+        boolean success = userDao.deleteUser(userId);
+
+        if (success) {
+            System.out.println("User deleted successfully.");
+        } else {
+            System.out.println("Failed to delete user.");
+        }
+    }
+
+    // VIEW PENDING USERS
+
+    private void viewPendingUsers() {
+
+        System.out.println("\n========== PENDING ACCOUNTS ==========");
+
+        List<User> users = userDao.getPendingUsers();
+
+        if (users.isEmpty()) {
+            System.out.println("No pending accounts.");
+            return;
+        }
+
+        for (User user : users) {
+
+            System.out.println(
+                    "ID: " + user.id()
+                            + " | Username: " + user.username()
+                            + " | Role: " + user.role()
+                            + " | Status: " + user.status()
+            );
+        }
+    }
+
+    // APPROVE USER
+
+    private void approveUser() {
+
+        viewPendingUsers();
+
+        int userId = readInt("Enter user ID to approve: ");
+
+        boolean success = userDao.approveUser(userId);
+
+        if (success) {
+            System.out.println("Account approved successfully.");
+        } else {
+            System.out.println("Unable to approve account.");
+        }
+    }
+
+    // =========================================
+    // FOOD MANAGEMENT
+    // =========================================
+
+    private void manageFoods() {
+
+        boolean running = true;
+
+        while (running) {
+
+            System.out.println("\n========== FOOD MANAGEMENT ==========");
+            System.out.println("1. Add Food");
+            System.out.println("2. View Foods");
+            System.out.println("3. Delete Food");
+            System.out.println("4. Back");
+
+            int choice = readInt("Enter choice: ");
+
+            switch (choice) {
+
+                case 1 -> addFood();
+
+                case 2 -> cateringDao.viewFoods();
+
+                case 3 -> deleteFood();
+
+                case 4 -> running = false;
+
+                default -> System.out.println("Invalid choice.");
+            }
+        }
+    }
+
+    private void addFood() {
+
+        System.out.println("\n========== ADD FOOD ==========");
+
+        String name = readText("Food name: ");
+        String description = readText("Description: ");
+        String category = readText("Category: ");
+        double price = readDouble("Price: ");
+
+        if (price <= 0) {
+            System.out.println("Price must be greater than zero.");
+            return;
+        }
+
+        boolean success = cateringDao.addFood(
+                name,
+                description,
+                category,
+                price
+        );
+
+        System.out.println(
+                success ? "Food added successfully."
+                        : "Failed to add food."
+        );
+    }
+
+    private void deleteFood() {
+
+        cateringDao.viewFoods();
+
+        int id = readInt("Enter food ID to delete: ");
+
+        String confirm = readText("Confirm deletion? (Y/N): ");
+
+        if (!confirm.equalsIgnoreCase("Y")) {
+            System.out.println("Deletion cancelled.");
+            return;
+        }
+
+        boolean success = cateringDao.deleteFood(id);
+
+        System.out.println(
+                success ? "Food deleted successfully."
+                        : "Failed to delete food."
+        );
+    }
+
+    // =========================================
+    // CATERING PACKAGE MANAGEMENT
+    // =========================================
+
+    private void managePackages() {
+
+        boolean running = true;
+
+        while (running) {
+
+            System.out.println("\n========== PACKAGE MANAGEMENT ==========");
+            System.out.println("1. Add Package");
+            System.out.println("2. View Packages");
+            System.out.println("3. Delete Package");
+            System.out.println("4. Back");
+
+            int choice = readInt("Enter choice: ");
+
+            switch (choice) {
+
+                case 1 -> addPackage();
+
+                case 2 -> cateringDao.viewPackages();
+
+                case 3 -> deletePackage();
+
+                case 4 -> running = false;
+
+                default -> System.out.println("Invalid choice.");
+            }
+        }
+    }
+
+    private void addPackage() {
+
+        System.out.println("\n========== ADD PACKAGE ==========");
+
+        String name = readText("Package name: ");
+        String description = readText("Description: ");
+        double price = readDouble("Price: ");
+        int guestLimit = readInt("Guest limit: ");
+
+        if (price <= 0 || guestLimit <= 0) {
+            System.out.println("Invalid package details.");
+            return;
+        }
+
+        boolean success = cateringDao.addPackage(
+                name,
+                description,
+                price,
+                guestLimit
+        );
+
+        System.out.println(
+                success ? "Package added successfully."
+                        : "Failed to add package."
+        );
+    }
+
+    private void deletePackage() {
+
+        cateringDao.viewPackages();
+
+        int id = readInt("Enter package ID: ");
+
+        String confirm = readText("Confirm deletion? (Y/N): ");
+
+        if (!confirm.equalsIgnoreCase("Y")) {
+            System.out.println("Deletion cancelled.");
+            return;
+        }
+
+        boolean success = cateringDao.deletePackage(id);
+
+        System.out.println(
+                success ? "Package deleted successfully."
+                        : "Failed to delete package."
+        );
+    }
+
+    // =========================================
+    // ORDER MANAGEMENT
+    // =========================================
+
+    private void manageOrders() {
+
+        boolean running = true;
+
+        while (running) {
+
+            System.out.println("\n========== ORDER MANAGEMENT ==========");
+            System.out.println("1. View Orders");
+            System.out.println("2. Update Order Status");
+            System.out.println("3. Back");
+
+            int choice = readInt("Enter choice: ");
+
+            switch (choice) {
+
+                case 1 -> cateringDao.viewOrders();
+
+                case 2 -> updateOrderStatus();
+
+                case 3 -> running = false;
+
+                default -> System.out.println("Invalid choice.");
+            }
+        }
+    }
+
+    private void updateOrderStatus() {
+
+        cateringDao.viewOrders();
+
+        int id = readInt("Enter order ID: ");
+
+        System.out.println(
+                "Statuses: PENDING, CONFIRMED, PREPARING, READY, COMPLETED, CANCELLED"
+        );
+
+        String status = readText("Enter new status: ").toUpperCase();
+
+        boolean success = cateringDao.updateOrderStatus(id, status);
+
+        System.out.println(
+                success ? "Order status updated."
+                        : "Failed to update order status."
+        );
+    }
+
+    // =========================================
+    // RESERVATION MANAGEMENT
+    // =========================================
+
+    private void manageReservations() {
+
+        boolean running = true;
+
+        while (running) {
+
+            System.out.println("\n========== RESERVATION MANAGEMENT ==========");
+            System.out.println("1. View Reservations");
+            System.out.println("2. Update Reservation Status");
+            System.out.println("3. Back");
+
+            int choice = readInt("Enter choice: ");
+
+            switch (choice) {
+
+                case 1 -> cateringDao.viewReservations();
+
+                case 2 -> updateReservationStatus();
+
+                case 3 -> running = false;
+
+                default -> System.out.println("Invalid choice.");
+            }
+        }
+    }
+
+    private void updateReservationStatus() {
+
+        cateringDao.viewReservations();
+
+        int id = readInt("Enter reservation ID: ");
+
+        System.out.println(
+                "Statuses: PENDING, CONFIRMED, CANCELLED, COMPLETED"
+        );
+
+        String status = readText("Enter new status: ").toUpperCase();
+
+        boolean success = cateringDao.updateReservationStatus(
+                id,
+                status
+        );
+
+        System.out.println(
+                success ? "Reservation status updated."
+                        : "Failed to update reservation."
+        );
+    }
+
+    // =========================================
+    // INVENTORY MANAGEMENT
+    // =========================================
+
+    private void manageInventory() {
+
+        boolean running = true;
+
+        while (running) {
+
+            System.out.println("\n========== INVENTORY MANAGEMENT ==========");
+            System.out.println("1. Add Inventory");
+            System.out.println("2. View Inventory");
+            System.out.println("3. Update Inventory Quantity");
+            System.out.println("4. Back");
+
+            int choice = readInt("Enter choice: ");
+
+            switch (choice) {
+
+                case 1 -> addInventory();
+
+                case 2 -> cateringDao.viewInventory();
+
+                case 3 -> updateInventory();
+
+                case 4 -> running = false;
+
+                default -> System.out.println("Invalid choice.");
+            }
+        }
+    }
+
+    private void addInventory() {
+
+        String name = readText("Item name: ");
+        double quantity = readDouble("Quantity: ");
+        String unit = readText("Unit: ");
+        double minimumStock = readDouble("Minimum stock: ");
+
+        if (quantity < 0 || minimumStock < 0) {
+            System.out.println("Quantity cannot be negative.");
+            return;
+        }
+
+        boolean success = cateringDao.addInventory(
+                name,
+                quantity,
+                unit,
+                minimumStock
+        );
+
+        System.out.println(
+                success ? "Inventory saved successfully."
+                        : "Failed to save inventory."
+        );
+    }
+
+    private void updateInventory() {
+
+        cateringDao.viewInventory();
+
+        int id = readInt("Enter inventory ID: ");
+        double quantity = readDouble("Enter new quantity: ");
+
+        if (quantity < 0) {
+            System.out.println("Quantity cannot be negative.");
+            return;
+        }
+
+        boolean success = cateringDao.updateInventory(id, quantity);
+
+        System.out.println(
+                success ? "Inventory updated successfully."
+                        : "Failed to update inventory."
+        );
+    }
+
+    // =========================================
+    // ADMIN PROFILE
+    // =========================================
+
+    private void viewProfile() {
+
+        System.out.println("\n========== ADMIN PROFILE ==========");
+        System.out.println("ID       : " + admin.id());
+        System.out.println("Username : " + admin.username());
+        System.out.println("Role     : " + admin.role());
+        System.out.println("Status   : " + admin.status());
+    }
+
+    // =========================================
+    // INPUT HELPERS
+    // =========================================
+
+    private String readText(String message) {
+
+        while (true) {
+
+            System.out.print(message);
+
+            String value = scanner.nextLine().trim();
+
+            if (!value.isEmpty()) {
+                return value;
+            }
+
+            System.out.println("Input cannot be empty.");
+        }
+    }
+
+    private int readInt(String message) {
+
+        while (true) {
+
+            System.out.print(message);
+
+            String value = scanner.nextLine().trim();
+
+            try {
+                return Integer.parseInt(value);
+
+            } catch (NumberFormatException e) {
+                System.out.println("Please enter a valid number.");
+            }
+        }
+    }
+
+    private double readDouble(String message) {
+
+        while (true) {
+
+            System.out.print(message);
+
+            String value = scanner.nextLine().trim();
+
+            try {
+                return Double.parseDouble(value);
+
+            } catch (NumberFormatException e) {
+                System.out.println("Please enter a valid amount.");
+            }
+        }
     }
 }

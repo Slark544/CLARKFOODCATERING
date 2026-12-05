@@ -38,6 +38,44 @@ public class CateringDao {
         """, "CATERING PACKAGES");
     }
 
+
+    // UPDATE FOOD
+    public boolean updateFood(
+            int id,
+            String name,
+            String description,
+            String category,
+            double price) {
+
+        if (id <= 0 || name == null || name.isBlank()
+                || description == null || description.isBlank()
+                || category == null || category.isBlank()
+                || price <= 0) {
+            return false;
+        }
+
+        String sql = """
+        UPDATE foods
+        SET name = ?,
+            description = ?,
+            category = ?,
+            price = ?
+        WHERE id = ?
+        """;
+
+        return execute(
+                sql,
+                name,
+                description,
+                category,
+                price,
+                id
+        );
+    }
+
+
+
+
     public boolean addPackage(String name, String description,
                               double price, int guestLimit) {
 

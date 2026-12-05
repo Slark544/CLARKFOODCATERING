@@ -3,191 +3,244 @@ package com.scc.ui;
 
 import com.scc.dao.UserDao;
 import com.scc.dao.CateringDao;
-import com.scc.model.Role;
+import com.scc.dao.ActivityLogDao;
+
 import com.scc.model.User;
+import com.scc.model.Role;
 
 import java.util.Optional;
 import java.util.Scanner;
 
 public class Authentication {
 
-    private final Scanner scanner;
+    private final Scanner scanner = new Scanner(System.in);
+
     private final UserDao userDao;
     private final CateringDao cateringDao;
+    private final ActivityLogDao activityLogDao;
 
-    public Authentication(
-            Scanner scanner,
-            UserDao userDao,
-            CateringDao cateringDao) {
+    // =========================================
+    // CONSTRUCTORS
+    // =========================================
 
-        this.scanner = scanner;
-        this.userDao = userDao;
-        this.cateringDao = cateringDao;
+    public Authentication() {
+        this.userDao = new UserDao();
+        this.cateringDao = new CateringDao();
+        this.activityLogDao = new ActivityLogDao();
     }
 
-    // ================= MAIN AUTHENTICATION MENU =================
+    public Authentication(UserDao userDao, CateringDao cateringDao) {
+        this.userDao = userDao;
+        this.cateringDao = cateringDao;
+        this.activityLogDao = new ActivityLogDao();
+    }
+
+    // =========================================
+    // START AUTHENTICATION
+    // =========================================
 
     public void start() {
+        showMenu();
+    }
+
+    public void run() {
+        showMenu();
+    }
+
+    public void showMenu() {
 
         boolean running = true;
 
         while (running) {
 
-            System.out.println("\n================================");
+            System.out.println("\n==================================");
             System.out.println("       FOOD CATERING SYSTEM");
-            System.out.println("================================");
+            System.out.println("==================================");
             System.out.println("1. Login");
-            System.out.println("2. Register");
+            System.out.println("2. Register Customer Account");
             System.out.println("3. Exit");
-            System.out.print("Choose an option: ");
+            System.out.println("==================================");
 
-            String choice = scanner.nextLine().trim();
+            int choice = readInt("Enter choice: ");
 
             switch (choice) {
 
-                case "1" -> login();
+                case 1 -> login();
 
-                case "2" -> register();
+                case 2 -> register();
 
-                case "3" -> {
-                    System.out.println("\nThank you for using the Food Catering System!");
+                case 3 -> {
+                    System.out.println("Thank you for using the system!");
                     running = false;
                 }
 
-                default -> System.out.println(
-                        "Invalid option. Please choose 1, 2, or 3.");
+                default ->
+                        System.out.println("Invalid choice. Try again.");
             }
         }
     }
 
-    // ================= REGISTRATION =================
-
-    private void register() {
-
-        System.out.println("\n========== REGISTRATION ==========");
-
-        System.out.print("Username: ");
-        String username = scanner.nextLine().trim();
-
-        System.out.print("Password: ");
-        String password = scanner.nextLine();
-
-        if (username.isBlank() || password.isBlank()) {
-            System.out.println("Username and password cannot be empty.");
-            return;
-        }
-
-        if (username.length() < 3) {
-            System.out.println("Username must contain at least 3 characters.");
-            return;
-        }
-
-        if (password.length() < 6) {
-            System.out.println("Password must contain at least 6 characters.");
-            return;
-        }
-
-        // Account type selection
-        System.out.println("\nSelect Account Type:");
-        System.out.println("1. Admin");
-        System.out.println("2. Staff");
-        System.out.println("3. Customer");
-        System.out.print("Choose account type: ");
-
-        Role role;
-
-        switch (scanner.nextLine().trim()) {
-
-            case "1" -> role = Role.ADMIN;
-
-            case "2" -> role = Role.STAFF;
-
-            case "3" -> role = Role.CUSTOMER;
-
-            default -> {
-                System.out.println("Invalid account type.");
-                return;
-            }
-        }
-
-        // Save registration to database
-        if (userDao.register(username, password, role)) {
-
-            System.out.println("\nRegistration successful!");
-            System.out.println("Account Type: " + role);
-            System.out.println("Account Status: PENDING");
-            System.out.println("Please wait for administrator approval.");
-
-        } else {
-
-            System.out.println(
-                    "Registration failed. Username may already exist.");
-        }
-    }
-
-    // ================= LOGIN =================
+    // =========================================
+    // LOGIN
+    // =========================================
 
     private void login() {
 
         System.out.println("\n========== LOGIN ==========");
 
-        System.out.print("Username: ");
-        String username = scanner.nextLine().trim();
-
-        System.out.print("Password: ");
-        String password = scanner.nextLine();
-
-        if (username.isBlank() || password.isBlank()) {
-            System.out.println("Username and password are required.");
-            return;
-        }
+        String username = readText("Enter username: ");
+        String password = readText("Enter password: ");
 
         Optional<User> result = userDao.login(username, password);
 
         if (result.isEmpty()) {
 
+            System.out.println("\nLogin failed!");
+
             System.out.println(
-                    "\nLogin failed. Invalid credentials or account not approved.");
+                    "Incorrect username/password or your account is not approved."
+            );
 
             return;
         }
 
-        User user = result.get();
+        User loggedInUser = result.get();
 
         System.out.println("\nLogin successful!");
-        System.out.println("Welcome, " + user.username() + "!");
+        System.out.println("Welcome, " + loggedInUser.username());
 
-        routeToMenu(user);
+        activityLogDao.logAction(
+                loggedInUser.id(),
+                "LOGIN",
+                loggedInUser.username() + " logged into the system."
+        );
+
+        openDashboard(loggedInUser);
     }
 
-    // ================= ROLE-BASED MENU ROUTING =================
+    // =========================================
+    // DASHBOARD ROUTING
+    // =========================================
 
-    private void routeToMenu(User user) {
 
-        RoleMenu menu = switch (user.role()) {
+    private void openDashboard(User loggedInUser) {
 
-            case ADMIN -> new AdminMenu(
-                    scanner,
-                    userDao,
-                    cateringDao,
-                    user
+        switch (loggedInUser.role()) {
+
+            case ADMIN -> {
+                AdminMenu adminMenu = new AdminMenu(
+                        scanner,
+                        userDao,
+                        cateringDao,
+                        loggedInUser
+                );
+                adminMenu.showMenu();
+            }
+
+            case STAFF -> {
+                StaffMenu staffMenu = new StaffMenu(loggedInUser);
+                staffMenu.showMenu();
+            }
+
+            case CUSTOMER -> {
+                CustomerMenu customerMenu = new CustomerMenu(loggedInUser);
+                customerMenu.showMenu();
+            }
+
+            default ->
+                    System.out.println("Invalid user role.");
+        }
+
+        activityLogDao.logAction(
+                loggedInUser.id(),
+                "LOGOUT",
+                loggedInUser.username() + " logged out of the system."
+        );
+
+        System.out.println("\nYou have returned to the main menu.");
+    }
+
+
+    // =========================================
+    // CUSTOMER REGISTRATION
+    // =========================================
+
+    private void register() {
+
+        System.out.println("\n========== CUSTOMER REGISTRATION ==========");
+
+        String username = readText("Enter username: ");
+
+        if (userDao.usernameExists(username)) {
+            System.out.println("Username already exists.");
+            return;
+        }
+
+        String password = readText("Enter password: ");
+        String confirmPassword = readText("Confirm password: ");
+
+        if (!password.equals(confirmPassword)) {
+            System.out.println("Passwords do not match.");
+            return;
+        }
+
+        boolean success = userDao.register(
+                username,
+                password,
+                Role.CUSTOMER
+        );
+
+        if (success) {
+
+            System.out.println("\nRegistration successful!");
+
+            System.out.println(
+                    "Your account is PENDING approval."
             );
 
-            case STAFF -> new StaffMenu(
-                    scanner,
-                    userDao,
-                    cateringDao,
-                    user
+            System.out.println(
+                    "Please wait for the administrator to approve your account."
             );
 
-            case CUSTOMER -> new CustomerMenu(
-                    scanner,
-                    userDao,
-                    cateringDao,
-                    user
-            );
-        };
+        } else {
+            System.out.println("Registration failed. Please try again.");
+        }
+    }
 
-        menu.show();
+    // =========================================
+    // INPUT HELPERS
+    // =========================================
+
+    private String readText(String message) {
+
+        while (true) {
+
+            System.out.print(message);
+
+            String value = scanner.nextLine().trim();
+
+            if (!value.isEmpty()) {
+                return value;
+            }
+
+            System.out.println("Input cannot be empty.");
+        }
+    }
+
+    private int readInt(String message) {
+
+        while (true) {
+
+            System.out.print(message);
+
+            String value = scanner.nextLine().trim();
+
+            try {
+                return Integer.parseInt(value);
+
+            } catch (NumberFormatException e) {
+                System.out.println("Please enter a valid number.");
+            }
+        }
     }
 }

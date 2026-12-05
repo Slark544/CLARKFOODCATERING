@@ -6,36 +6,22 @@ import com.scc.dao.UserDao;
 import com.scc.dao.CateringDao;
 import com.scc.ui.Authentication;
 
-import java.util.Scanner;
-
 public class Main {
 
     public static void main(String[] args) {
 
-        try {
-            // Initialize existing SQLite database.
-            DatabaseInitializer.initialize();
+        // Initialize database tables.
+        DatabaseInitializer initializer = new DatabaseInitializer();
+        initializer.initialize();
 
-            // Create shared DAO objects.
-            UserDao userDao = new UserDao();
-            CateringDao cateringDao = new CateringDao();
+        // Create DAO objects.
+        UserDao userDao = new UserDao();
+        CateringDao cateringDao = new CateringDao();
 
-            // Start application.
-            try (Scanner scanner = new Scanner(System.in)) {
+        // Start authentication.
+        Authentication authentication =
+                new Authentication(userDao, cateringDao);
 
-                Authentication authentication =
-                        new Authentication(
-                                scanner,
-                                userDao,
-                                cateringDao
-                        );
-
-                authentication.start();
-            }
-
-        } catch (Exception e) {
-            System.out.println("Application error: " + e.getMessage());
-            e.printStackTrace();
-        }
+        authentication.start();
     }
 }
